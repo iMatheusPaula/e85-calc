@@ -1,12 +1,18 @@
 {
-  "name": "e85-calc",
-  "private": true,
-  "version": "0.1.0",
-  "type": "module",
-  "scripts": {
-    "dev": "bun --port 5173 index.html",
-    "build": "bun build ./index.html --outdir=dist",
-    "test": "bun test",
-    "test:watch": "bun test --watch"
-  }
+	"name": "e85-calc",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"scripts": {
+		"dev": "bun --port 5173 index.html",
+		"build": "bun build ./index.html --outdir=dist",
+		"test": "bun test",
+		"test:watch": "bun test --watch",
+		"check": "biome ci --error-on-warnings .",
+		"lint": "biome lint .",
+		"format": "biome check --write ."
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.10"
+	}
 }
