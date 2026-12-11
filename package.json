@@ -1,0 +1,12 @@
+{
+  "name": "e85-calc",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --port 5173 index.html",
+    "build": "bun build ./index.html --outdir=dist",
+    "test": "bun test",
+    "test:watch": "bun test --watch"
+  }
+}
