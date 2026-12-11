@@ -1,6 +1,12 @@
 import { calculateBlend } from './lib/fuelCalculator.js';
 
-const STORAGE_KEY = 'e85-calc:v1';
+const STORAGE_KEY = 'e85-calc:v3';
+
+const DEFAULTS = {
+  totalLiters: 50,
+  targetEthanolPct: 85,
+  gasolineEthanolPct: 32,
+};
 
 const fmtLiters = (value) =>
   value.toLocaleString('pt-BR', {
@@ -15,32 +21,26 @@ const fmtPct = (value) =>
   });
 
 function loadSavedState() {
-  const defaults = {
-    totalLiters: 50,
-    targetEthanolPct: 85,
-    gasolineEthanolPct: 30,
-  };
-
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaults;
+    if (!raw) return { ...DEFAULTS };
     const parsed = JSON.parse(raw);
     return {
       totalLiters:
         typeof parsed.totalLiters === 'number' && parsed.totalLiters > 0
           ? parsed.totalLiters
-          : defaults.totalLiters,
+          : DEFAULTS.totalLiters,
       targetEthanolPct:
         typeof parsed.targetEthanolPct === 'number'
           ? parsed.targetEthanolPct
-          : defaults.targetEthanolPct,
+          : DEFAULTS.targetEthanolPct,
       gasolineEthanolPct:
         typeof parsed.gasolineEthanolPct === 'number'
           ? parsed.gasolineEthanolPct
-          : defaults.gasolineEthanolPct,
+          : DEFAULTS.gasolineEthanolPct,
     };
   } catch {
-    return defaults;
+    return { ...DEFAULTS };
   }
 }
 
@@ -53,6 +53,12 @@ function saveState(state) {
 }
 
 const el = {
+  viewCalc: document.getElementById('view-calc'),
+  viewSettings: document.getElementById('view-settings'),
+  openSettingsBtn: document.getElementById('open-settings-btn'),
+  closeSettingsBtn: document.getElementById('close-settings-btn'),
+  resetSettingsBtn: document.getElementById('reset-settings-btn'),
+  headerSub: document.getElementById('header-sub'),
   badgeTarget: document.getElementById('badge-target'),
   resultOk: document.getElementById('result-ok'),
   resultError: document.getElementById('result-error'),
@@ -79,6 +85,12 @@ const el = {
 
 const state = loadSavedState();
 
+function showView(view) {
+  const isSettings = view === 'settings';
+  el.viewCalc.hidden = isSettings;
+  el.viewSettings.hidden = !isSettings;
+}
+
 function syncInput(input, value) {
   if (document.activeElement === input) return;
   input.value = Number.isNaN(value) ? '' : String(value);
@@ -89,10 +101,13 @@ function render() {
 
   const { totalLiters, targetEthanolPct, gasolineEthanolPct } = state;
 
-  // Header badge
+  // Header
   el.badgeTarget.textContent = Number.isNaN(targetEthanolPct)
     ? 'E—'
     : `E${targetEthanolPct}`;
+  el.headerSub.textContent = Number.isNaN(gasolineEthanolPct)
+    ? 'Desconta o etanol da gasolina • Etanol da bomba: 100%'
+    : `Gasolina E${gasolineEthanolPct} • Etanol da bomba: 100%`;
 
   // Inputs & sliders
   syncInput(el.volumeInput, totalLiters);
@@ -107,7 +122,7 @@ function render() {
   el.targetSlider.value = String(
     Number.isFinite(targetEthanolPct)
       ? Math.min(100, Math.max(0, targetEthanolPct))
-      : 85
+      : DEFAULTS.targetEthanolPct
   );
 
   syncInput(el.gasInput, gasolineEthanolPct);
@@ -171,7 +186,24 @@ function render() {
   }
 }
 
-// Event listeners
+// Navegação
+el.openSettingsBtn.addEventListener('click', () => showView('settings'));
+el.badgeTarget.addEventListener('click', () => showView('settings'));
+el.closeSettingsBtn.addEventListener('click', () => showView('calc'));
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !el.viewSettings.hidden) {
+    showView('calc');
+  }
+});
+
+el.resetSettingsBtn.addEventListener('click', () => {
+  state.targetEthanolPct = DEFAULTS.targetEthanolPct;
+  state.gasolineEthanolPct = DEFAULTS.gasolineEthanolPct;
+  render();
+});
+
+// Controles
 el.volumeInput.addEventListener('input', (e) => {
   state.totalLiters = parseFloat(e.target.value);
   render();

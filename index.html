@@ -15,188 +15,265 @@
   </head>
   <body>
     <main class="app">
-      <header class="header">
-        <div>
-          <div class="header-title">
-            <h1>Calculadora de Mistura</h1>
+      <!-- Tela principal: Calculadora -->
+      <div class="view" id="view-calc">
+        <header class="header">
+          <div>
+            <div class="header-title">
+              <h1>Calculadora de Mistura</h1>
+            </div>
+            <p class="header-sub" id="header-sub">
+              Gasolina E32 • Etanol da bomba: 100%
+            </p>
           </div>
-          <p class="header-sub">
-            Desconta o etanol da gasolina • Etanol da bomba: 100%
-          </p>
-        </div>
-        <span class="badge-target" id="badge-target">E85</span>
-      </header>
+          <div class="header-actions">
+            <button
+              type="button"
+              class="badge-target"
+              id="badge-target"
+              title="Alterar mistura alvo nas configurações"
+            >
+              E85
+            </button>
+            <button
+              type="button"
+              class="icon-btn"
+              id="open-settings-btn"
+              aria-label="Abrir configurações"
+              title="Configurações"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+                />
+              </svg>
+            </button>
+          </div>
+        </header>
 
-      <!-- Resultado em destaque -->
-      <section class="card" aria-live="polite">
-        <div id="result-ok">
-          <div class="results-grid">
-            <div class="fuel-card ethanol">
-              <div class="fuel-label">
-                <span>Etanol</span>
-                <span id="ethanol-share">0,0%</span>
+        <!-- Resultado em destaque -->
+        <section class="card" aria-live="polite">
+          <div id="result-ok">
+            <div class="results-grid">
+              <div class="fuel-card ethanol">
+                <div class="fuel-label">
+                  <span>Etanol</span>
+                  <span id="ethanol-share">0,0%</span>
+                </div>
+                <div class="fuel-value">
+                  <span id="ethanol-liters">0,00</span><span class="fuel-unit">L</span>
+                </div>
+                <div class="fuel-share">na bomba de etanol</div>
               </div>
-              <div class="fuel-value">
-                <span id="ethanol-liters">0,00</span><span class="fuel-unit">L</span>
+
+              <div class="fuel-card gasoline">
+                <div class="fuel-label">
+                  <span>Gasolina</span>
+                  <span id="gasoline-share">0,0%</span>
+                </div>
+                <div class="fuel-value">
+                  <span id="gasoline-liters">0,00</span><span class="fuel-unit">L</span>
+                </div>
+                <div class="fuel-share" id="gasoline-sublabel">gasolina E32</div>
               </div>
-              <div class="fuel-share">na bomba de etanol</div>
             </div>
 
-            <div class="fuel-card gasoline">
-              <div class="fuel-label">
-                <span>Gasolina</span>
-                <span id="gasoline-share">0,0%</span>
-              </div>
-              <div class="fuel-value">
-                <span id="gasoline-liters">0,00</span><span class="fuel-unit">L</span>
-              </div>
-              <div class="fuel-share" id="gasoline-sublabel">gasolina E30</div>
+            <div class="ratio-bar" aria-hidden="true">
+              <div class="ratio-ethanol" id="ratio-ethanol"></div>
+              <div class="ratio-gasoline" id="ratio-gasoline"></div>
             </div>
           </div>
 
-          <div class="ratio-bar" aria-hidden="true">
-            <div class="ratio-ethanol" id="ratio-ethanol"></div>
-            <div class="ratio-gasoline" id="ratio-gasoline"></div>
+          <div class="error-box" id="result-error" role="alert" hidden></div>
+        </section>
+
+        <!-- Controle principal -->
+        <section class="card controls">
+          <div class="field">
+            <div class="field-header">
+              <div>
+                <label class="field-label" for="volume-input">
+                  Volume a abastecer
+                </label>
+                <div class="field-hint">Total que vai entrar no tanque</div>
+              </div>
+              <div class="input-wrapper">
+                <input
+                  id="volume-input"
+                  type="number"
+                  inputmode="decimal"
+                  min="1"
+                  max="200"
+                  step="0.5"
+                />
+                <span class="input-suffix">L</span>
+              </div>
+            </div>
+
+            <input
+              id="volume-slider"
+              class="slider"
+              type="range"
+              min="5"
+              max="100"
+              step="1"
+              aria-label="Ajustar volume em litros"
+            />
+
+            <div class="chips" data-chip-group="totalLiters">
+              <button type="button" class="chip" data-value="20">20 L</button>
+              <button type="button" class="chip" data-value="30">30 L</button>
+              <button type="button" class="chip" data-value="40">40 L</button>
+              <button type="button" class="chip" data-value="50">50 L</button>
+              <button type="button" class="chip" data-value="60">60 L</button>
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div class="error-box" id="result-error" role="alert" hidden></div>
-      </section>
+        <!-- Prova real -->
+        <section class="card" id="proof-card">
+          <div class="proof-title">Prova real da mistura</div>
+          <div class="proof-list">
+            <div class="proof-row">
+              <span>Etanol da bomba de etanol</span>
+              <strong id="proof-pump">0,00 L</strong>
+            </div>
+            <div class="proof-row">
+              <span id="proof-gas-label">Etanol vindo da gasolina</span>
+              <strong id="proof-gas">0,00 L</strong>
+            </div>
+            <div class="proof-row total">
+              <span id="proof-total-label">Total de etanol</span>
+              <strong id="proof-total">0,00 L</strong>
+            </div>
+          </div>
 
-      <!-- Controles -->
-      <section class="card controls">
-        <div class="field">
-          <div class="field-header">
+          <div class="naive-note" id="naive-note" hidden></div>
+        </section>
+
+        <footer class="footer">
+          Etapa 1 • Em breve: combustível restante no tanque e cálculo de preço
+        </footer>
+      </div>
+
+      <!-- Tela de Configurações -->
+      <div class="view" id="view-settings" hidden>
+        <header class="header">
+          <div class="settings-header-left">
+            <button
+              type="button"
+              class="icon-btn"
+              id="close-settings-btn"
+              aria-label="Voltar para a calculadora"
+              title="Voltar"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M19 12H5" />
+                <path d="m12 19-7-7 7-7" />
+              </svg>
+            </button>
             <div>
-              <label class="field-label" for="volume-input">
-                Volume a abastecer
-              </label>
-              <div class="field-hint">Total que vai entrar no tanque</div>
+              <h1>Configurações</h1>
+              <p class="header-sub">Parâmetros fixos da mistura</p>
             </div>
-            <div class="input-wrapper">
-              <input
-                id="volume-input"
-                type="number"
-                inputmode="decimal"
-                min="1"
-                max="200"
-                step="0.5"
-              />
-              <span class="input-suffix">L</span>
+          </div>
+        </header>
+
+        <section class="card controls">
+          <div class="field">
+            <div class="field-header">
+              <div>
+                <label class="field-label" for="target-input">
+                  Mistura alvo
+                </label>
+                <div class="field-hint">Porcentagem final de etanol</div>
+              </div>
+              <div class="input-wrapper">
+                <input
+                  id="target-input"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  max="100"
+                  step="1"
+                />
+                <span class="input-suffix">%</span>
+              </div>
+            </div>
+
+            <input
+              id="target-slider"
+              class="slider"
+              type="range"
+              min="0"
+              max="100"
+              step="1"
+              aria-label="Ajustar mistura alvo"
+            />
+
+            <div class="chips" data-chip-group="targetEthanolPct">
+              <button type="button" class="chip" data-value="70">E70</button>
+              <button type="button" class="chip" data-value="80">E80</button>
+              <button type="button" class="chip" data-value="85">E85</button>
             </div>
           </div>
 
-          <input
-            id="volume-slider"
-            class="slider"
-            type="range"
-            min="5"
-            max="100"
-            step="1"
-            aria-label="Ajustar volume em litros"
-          />
+          <div class="field">
+            <div class="field-header">
+              <div>
+                <label class="field-label" for="gas-input">
+                  Etanol na gasolina
+                </label>
+                <div class="field-hint">Teor já misturado na bomba</div>
+              </div>
+              <div class="input-wrapper">
+                <input
+                  id="gas-input"
+                  type="number"
+                  inputmode="decimal"
+                  min="0"
+                  max="99"
+                  step="1"
+                />
+                <span class="input-suffix">%</span>
+              </div>
+            </div>
 
-          <div class="chips" data-chip-group="totalLiters">
-            <button type="button" class="chip" data-value="20">20 L</button>
-            <button type="button" class="chip" data-value="30">30 L</button>
-            <button type="button" class="chip" data-value="40">40 L</button>
-            <button type="button" class="chip" data-value="50">50 L</button>
-            <button type="button" class="chip" data-value="60">60 L</button>
+            <div class="chips" data-chip-group="gasolineEthanolPct">
+              <button type="button" class="chip" data-value="25">25% (Podium)</button>
+              <button type="button" class="chip" data-value="30">30%</button>
+              <button type="button" class="chip" data-value="32">32% (Atual)</button>
+            </div>
           </div>
+        </section>
+
+        <div class="settings-footer">
+          <button type="button" class="reset-btn" id="reset-settings-btn">
+            Restaurar padrão (E85 • 32%)
+          </button>
         </div>
-
-        <div class="field">
-          <div class="field-header">
-            <div>
-              <label class="field-label" for="target-input">
-                Mistura alvo
-              </label>
-              <div class="field-hint">Porcentagem final de etanol</div>
-            </div>
-            <div class="input-wrapper">
-              <input
-                id="target-input"
-                type="number"
-                inputmode="decimal"
-                min="0"
-                max="100"
-                step="1"
-              />
-              <span class="input-suffix">%</span>
-            </div>
-          </div>
-
-          <input
-            id="target-slider"
-            class="slider"
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            aria-label="Ajustar mistura alvo"
-          />
-
-          <div class="chips" data-chip-group="targetEthanolPct">
-            <button type="button" class="chip" data-value="50">E50</button>
-            <button type="button" class="chip" data-value="70">E70</button>
-            <button type="button" class="chip" data-value="85">E85</button>
-            <button type="button" class="chip" data-value="100">E100</button>
-          </div>
-        </div>
-
-        <div class="field">
-          <div class="field-header">
-            <div>
-              <label class="field-label" for="gas-input">
-                Etanol na gasolina
-              </label>
-              <div class="field-hint">Teor já misturado na bomba</div>
-            </div>
-            <div class="input-wrapper">
-              <input
-                id="gas-input"
-                type="number"
-                inputmode="decimal"
-                min="0"
-                max="99"
-                step="1"
-              />
-              <span class="input-suffix">%</span>
-            </div>
-          </div>
-
-          <div class="chips" data-chip-group="gasolineEthanolPct">
-            <button type="button" class="chip" data-value="25">25% (Podium)</button>
-            <button type="button" class="chip" data-value="27">27%</button>
-            <button type="button" class="chip" data-value="30">30% (Comum)</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Prova real -->
-      <section class="card" id="proof-card">
-        <div class="proof-title">Prova real da mistura</div>
-        <div class="proof-list">
-          <div class="proof-row">
-            <span>Etanol da bomba de etanol</span>
-            <strong id="proof-pump">0,00 L</strong>
-          </div>
-          <div class="proof-row">
-            <span id="proof-gas-label">Etanol vindo da gasolina</span>
-            <strong id="proof-gas">0,00 L</strong>
-          </div>
-          <div class="proof-row total">
-            <span id="proof-total-label">Total de etanol</span>
-            <strong id="proof-total">0,00 L</strong>
-          </div>
-        </div>
-
-        <div class="naive-note" id="naive-note" hidden></div>
-      </section>
-
-      <footer class="footer">
-        Etapa 1 • Em breve: combustível restante no tanque e cálculo de preço
-      </footer>
+      </div>
     </main>
 
     <script type="module" src="./src/main.js"></script>

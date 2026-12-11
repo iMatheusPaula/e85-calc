@@ -40,6 +40,9 @@ body {
   max-width: 520px;
   margin: 0 auto;
   padding: 20px 16px 40px;
+}
+
+.view {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -49,7 +52,40 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   padding: 4px 2px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.icon-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--surface-elevated);
 }
 
 .header-title {
@@ -62,11 +98,17 @@ body {
   font-family: 'JetBrains Mono', monospace;
   font-weight: 700;
   font-size: 0.9rem;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
   background: var(--ethanol-bg);
   color: var(--ethanol);
   border: 1px solid var(--ethanol-border);
+  cursor: pointer;
+  transition: filter 0.15s ease;
+}
+
+.badge-target:hover {
+  filter: brightness(1.15);
 }
 
 .header h1 {
@@ -351,4 +393,26 @@ body {
   font-size: 0.75rem;
   color: var(--text-muted);
   opacity: 0.8;
+}
+
+.settings-footer {
+  display: flex;
+  justify-content: center;
+}
+
+.reset-btn {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.reset-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
 }
