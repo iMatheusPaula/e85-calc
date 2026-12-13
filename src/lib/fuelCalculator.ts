@@ -1,3 +1,5 @@
+export const MAX_VOLUME_LITERS = 200;
+
 export interface BlendInput {
 	/** Volume total a abastecer em litros */
 	totalLiters: number;
@@ -60,6 +62,14 @@ export function calculateBlend(input: BlendInput): BlendResult {
 			ok: false,
 			code: "INVALID_VOLUME",
 			error: "Informe um volume maior que zero.",
+		};
+	}
+
+	if (totalLiters > MAX_VOLUME_LITERS) {
+		return {
+			ok: false,
+			code: "INVALID_VOLUME",
+			error: `Informe um volume de até ${MAX_VOLUME_LITERS} L.`,
 		};
 	}
 

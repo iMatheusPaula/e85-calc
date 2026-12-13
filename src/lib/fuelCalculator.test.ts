@@ -94,6 +94,28 @@ describe("calculateBlend", () => {
 		}
 	});
 
+	it("aceita volume até 200 L e retorna erro acima do limite", () => {
+		const okRes = calculateBlend({
+			totalLiters: 200,
+			targetEthanolPct: 85,
+			gasolineEthanolPct: 32,
+		});
+		expect(okRes.ok).toBe(true);
+
+		for (const totalLiters of [200.5, 9999]) {
+			const res = calculateBlend({
+				totalLiters,
+				targetEthanolPct: 85,
+				gasolineEthanolPct: 32,
+			});
+
+			expect(res.ok).toBe(false);
+			if (res.ok) return;
+			expect(res.code).toBe("INVALID_VOLUME");
+			expect(res.error).toBe("Informe um volume de até 200 L.");
+		}
+	});
+
 	it("retorna erro para pureza do etanol da bomba inválida", () => {
 		for (const pumpEthanolPct of [
 			0,

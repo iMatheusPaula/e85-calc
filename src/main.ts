@@ -1,6 +1,7 @@
 import {
 	type AppState,
 	type ChipGroupKey,
+	computeTargetSliderMax,
 	computeTargetSliderMin,
 	DEFAULTS,
 	fmtLiters,
@@ -8,11 +9,14 @@ import {
 	formatBadgeTarget,
 	formatHeaderSub,
 	isChipGroupKey,
+	isDefaultSettings,
 	parseSavedState,
 	STORAGE_KEY,
+	THEME_STORAGE_KEY,
+	type ThemeMode,
 	type ViewName,
 } from "./lib/appState.ts";
-import { calculateBlend } from "./lib/fuelCalculator.ts";
+import { type BlendErrorCode, calculateBlend } from "./lib/fuelCalculator.ts";
 
 function loadSavedState(): AppState {
 	try {
@@ -30,6 +34,23 @@ function saveState(state: AppState): void {
 	}
 }
 
+function loadSavedTheme(): ThemeMode | null {
+	try {
+		const raw = localStorage.getItem(THEME_STORAGE_KEY);
+		return raw === "light" || raw === "dark" ? raw : null;
+	} catch {
+		return null;
+	}
+}
+
+function saveTheme(theme: ThemeMode): void {
+	try {
+		localStorage.setItem(THEME_STORAGE_KEY, theme);
+	} catch {
+		// ignora indisponibilidade de storage
+	}
+}
+
 function getEl<T extends HTMLElement>(
 	id: string,
 	ctor: abstract new (...args: never[]) => T,
@@ -42,13 +63,17 @@ function getEl<T extends HTMLElement>(
 }
 
 const el = {
+	metaThemeColor: getEl("meta-theme-color", HTMLMetaElement),
 	viewCalc: getEl("view-calc", HTMLElement),
 	viewSettings: getEl("view-settings", HTMLElement),
 	openSettingsBtn: getEl("open-settings-btn", HTMLButtonElement),
 	closeSettingsBtn: getEl("close-settings-btn", HTMLButtonElement),
 	resetSettingsBtn: getEl("reset-settings-btn", HTMLButtonElement),
+	themeToggleBtn: getEl("theme-toggle-btn", HTMLButtonElement),
+	settingsThemeToggleBtn: getEl("settings-theme-toggle-btn", HTMLButtonElement),
 	headerSub: getEl("header-sub", HTMLElement),
 	badgeTarget: getEl("badge-target", HTMLButtonElement),
+	liveSummary: getEl("live-summary", HTMLElement),
 	resultOk: getEl("result-ok", HTMLElement),
 	resultError: getEl("result-error", HTMLElement),
 	settingsError: getEl("settings-error", HTMLElement),
@@ -60,11 +85,17 @@ const el = {
 	ratioEthanol: getEl("ratio-ethanol", HTMLElement),
 	ratioGasoline: getEl("ratio-gasoline", HTMLElement),
 	volumeInput: getEl("volume-input", HTMLInputElement),
+	volumeInputWrapper: getEl("volume-input-wrapper", HTMLElement),
 	volumeSlider: getEl("volume-slider", HTMLInputElement),
 	targetInput: getEl("target-input", HTMLInputElement),
+	targetInputWrapper: getEl("target-input-wrapper", HTMLElement),
 	targetSlider: getEl("target-slider", HTMLInputElement),
 	gasInput: getEl("gas-input", HTMLInputElement),
+	gasInputWrapper: getEl("gas-input-wrapper", HTMLElement),
+	pumpInput: getEl("pump-input", HTMLInputElement),
+	pumpInputWrapper: getEl("pump-input-wrapper", HTMLElement),
 	proofCard: getEl("proof-card", HTMLElement),
+	proofPumpLabel: getEl("proof-pump-label", HTMLElement),
 	proofPump: getEl("proof-pump", HTMLElement),
 	proofGasLabel: getEl("proof-gas-label", HTMLElement),
 	proofGas: getEl("proof-gas", HTMLElement),
@@ -72,6 +103,47 @@ const el = {
 	proofTotal: getEl("proof-total", HTMLElement),
 	naiveNote: getEl("naive-note", HTMLElement),
 };
+
+const themeMedia = window.matchMedia("(prefers-color-scheme: light)");
+
+function getEffectiveTheme(): ThemeMode {
+	const explicit = document.documentElement.dataset.theme;
+	if (explicit === "light" || explicit === "dark") {
+		return explicit;
+	}
+	return themeMedia.matches ? "light" : "dark";
+}
+
+function syncThemeUI(): void {
+	const theme = getEffectiveTheme();
+	const isLight = theme === "light";
+	const nextLabel = isLight ? "Ativar modo escuro" : "Ativar modo claro";
+
+	el.metaThemeColor.content = isLight ? "#eef1f4" : "#101214";
+
+	for (const btn of [el.themeToggleBtn, el.settingsThemeToggleBtn]) {
+		btn.setAttribute("aria-label", nextLabel);
+		btn.setAttribute("title", nextLabel);
+		const sun = btn.querySelector(".icon-sun");
+		const moon = btn.querySelector(".icon-moon");
+		if (sun) sun.toggleAttribute("hidden", isLight);
+		if (moon) moon.toggleAttribute("hidden", !isLight);
+	}
+}
+
+function toggleTheme(): void {
+	const next: ThemeMode = getEffectiveTheme() === "light" ? "dark" : "light";
+	document.documentElement.dataset.theme = next;
+	saveTheme(next);
+	syncThemeUI();
+}
+
+const savedTheme = loadSavedTheme();
+if (savedTheme) {
+	document.documentElement.dataset.theme = savedTheme;
+}
+syncThemeUI();
+themeMedia.addEventListener("change", syncThemeUI);
 
 interface CachedChipGroup {
 	key: ChipGroupKey;
@@ -122,12 +194,54 @@ function syncInput(
 	input.value = Number.isNaN(value) ? "" : String(value);
 }
 
+const inputFields = [
+	{ input: el.volumeInput, wrapper: el.volumeInputWrapper },
+	{ input: el.targetInput, wrapper: el.targetInputWrapper },
+	{ input: el.gasInput, wrapper: el.gasInputWrapper },
+	{ input: el.pumpInput, wrapper: el.pumpInputWrapper },
+] as const;
+
+function clearFieldErrors(): void {
+	for (const { input, wrapper } of inputFields) {
+		input.removeAttribute("aria-invalid");
+		wrapper.classList.remove("has-error");
+	}
+}
+
+function markFieldError(code: BlendErrorCode): void {
+	clearFieldErrors();
+	switch (code) {
+		case "INVALID_VOLUME":
+			el.volumeInput.setAttribute("aria-invalid", "true");
+			el.volumeInputWrapper.classList.add("has-error");
+			break;
+		case "INVALID_PUMP_ETHANOL_PCT":
+			el.pumpInput.setAttribute("aria-invalid", "true");
+			el.pumpInputWrapper.classList.add("has-error");
+			break;
+		case "INVALID_GASOLINE_PCT":
+			el.gasInput.setAttribute("aria-invalid", "true");
+			el.gasInputWrapper.classList.add("has-error");
+			break;
+		case "INVALID_TARGET_PCT":
+		case "TARGET_BELOW_GASOLINE":
+		case "TARGET_ABOVE_PUMP_ETHANOL":
+			el.targetInput.setAttribute("aria-invalid", "true");
+			el.targetInputWrapper.classList.add("has-error");
+			break;
+	}
+}
+
 function render(skipInput?: HTMLInputElement): void {
-	const { totalLiters, targetEthanolPct, gasolineEthanolPct } = state;
+	const { totalLiters, targetEthanolPct, gasolineEthanolPct, pumpEthanolPct } =
+		state;
 
 	// Header
 	el.badgeTarget.textContent = formatBadgeTarget(targetEthanolPct);
-	el.headerSub.textContent = formatHeaderSub(gasolineEthanolPct);
+	el.headerSub.textContent = formatHeaderSub(
+		gasolineEthanolPct,
+		pumpEthanolPct,
+	);
 
 	// Inputs & sliders
 	syncInput(el.volumeInput, totalLiters, skipInput);
@@ -137,14 +251,19 @@ function render(skipInput?: HTMLInputElement): void {
 
 	syncInput(el.targetInput, targetEthanolPct, skipInput);
 	const sliderMin = computeTargetSliderMin(gasolineEthanolPct);
+	const sliderMax = Math.max(sliderMin, computeTargetSliderMax(pumpEthanolPct));
 	el.targetSlider.min = String(sliderMin);
+	el.targetSlider.max = String(sliderMax);
 	el.targetSlider.value = String(
 		Number.isFinite(targetEthanolPct)
-			? Math.min(100, Math.max(sliderMin, targetEthanolPct))
+			? Math.min(sliderMax, Math.max(sliderMin, targetEthanolPct))
 			: DEFAULTS.targetEthanolPct,
 	);
 
 	syncInput(el.gasInput, gasolineEthanolPct, skipInput);
+	syncInput(el.pumpInput, pumpEthanolPct, skipInput);
+
+	el.resetSettingsBtn.disabled = isDefaultSettings(state);
 
 	// Active chips
 	for (const { key, chips } of chipGroups) {
@@ -160,36 +279,46 @@ function render(skipInput?: HTMLInputElement): void {
 		totalLiters,
 		targetEthanolPct,
 		gasolineEthanolPct,
-		pumpEthanolPct: 100,
+		pumpEthanolPct,
 	});
 
 	if (result.ok) {
 		saveState(state);
+		clearFieldErrors();
 
 		el.resultOk.hidden = false;
 		el.resultError.hidden = true;
 		el.settingsError.hidden = true;
 		el.proofCard.hidden = false;
 
+		const ethLitersStr = fmtLiters(result.ethanolLiters);
+		const gasLitersStr = fmtLiters(result.gasolineLiters);
+
 		el.ethanolShare.textContent = `${fmtPct(result.ethanolSharePct)}%`;
-		el.ethanolLiters.textContent = fmtLiters(result.ethanolLiters);
+		el.ethanolLiters.textContent = ethLitersStr;
 		el.gasolineShare.textContent = `${fmtPct(result.gasolineSharePct)}%`;
-		el.gasolineLiters.textContent = fmtLiters(result.gasolineLiters);
+		el.gasolineLiters.textContent = gasLitersStr;
 		el.gasolineSublabel.textContent = `gasolina E${gasolineEthanolPct}`;
+		el.liveSummary.textContent = `Etanol: ${ethLitersStr} L. Gasolina: ${gasLitersStr} L.`;
 
 		el.ratioEthanol.style.width = `${result.ethanolSharePct}%`;
 		el.ratioGasoline.style.width = `${result.gasolineSharePct}%`;
 
 		// Prova real
+		el.proofPumpLabel.textContent =
+			pumpEthanolPct === 100
+				? "Etanol da bomba (100%)"
+				: `Etanol da bomba (${pumpEthanolPct}% de ${ethLitersStr} L)`;
 		el.proofPump.textContent = `${fmtLiters(result.ethanolFromPumpLiters)} L`;
-		el.proofGasLabel.textContent = `Etanol vindo da gasolina (${gasolineEthanolPct}% de ${fmtLiters(result.gasolineLiters)} L)`;
+		el.proofGasLabel.textContent = `Etanol vindo da gasolina (${gasolineEthanolPct}% de ${gasLitersStr} L)`;
 		el.proofGas.textContent = `${fmtLiters(result.ethanolFromGasolineLiters)} L`;
 		el.proofTotalLabel.textContent = `Total de etanol (${fmtPct(result.resultingEthanolPct)}% de ${fmtLiters(result.totalLiters)} L)`;
 		el.proofTotal.textContent = `${fmtLiters(result.totalPureEthanolLiters)} L`;
 
 		const showNaive =
 			gasolineEthanolPct !== 0 &&
-			result.naiveResultingEthanolPct > result.resultingEthanolPct + 0.05;
+			Math.abs(result.naiveResultingEthanolPct - result.resultingEthanolPct) >
+				0.05;
 
 		el.naiveNote.hidden = !showNaive;
 		if (showNaive) {
@@ -202,9 +331,12 @@ function render(skipInput?: HTMLInputElement): void {
 			);
 		}
 	} else {
+		markFieldError(result.code);
+
 		el.resultOk.hidden = true;
 		el.resultError.hidden = false;
 		el.resultError.textContent = result.error;
+		el.liveSummary.textContent = result.error;
 		el.proofCard.hidden = true;
 
 		const settingsCheck =
@@ -213,7 +345,7 @@ function render(skipInput?: HTMLInputElement): void {
 						totalLiters: DEFAULTS.totalLiters,
 						targetEthanolPct,
 						gasolineEthanolPct,
-						pumpEthanolPct: 100,
+						pumpEthanolPct,
 					})
 				: result;
 
@@ -226,7 +358,9 @@ function render(skipInput?: HTMLInputElement): void {
 	}
 }
 
-// Navegação
+// Navegação e tema
+el.themeToggleBtn.addEventListener("click", toggleTheme);
+el.settingsThemeToggleBtn.addEventListener("click", toggleTheme);
 el.openSettingsBtn.addEventListener("click", () =>
 	showView("settings", el.openSettingsBtn),
 );
@@ -244,6 +378,7 @@ document.addEventListener("keydown", (e) => {
 el.resetSettingsBtn.addEventListener("click", () => {
 	state.targetEthanolPct = DEFAULTS.targetEthanolPct;
 	state.gasolineEthanolPct = DEFAULTS.gasolineEthanolPct;
+	state.pumpEthanolPct = DEFAULTS.pumpEthanolPct;
 	render();
 });
 
@@ -277,6 +412,11 @@ el.targetSlider.addEventListener("click", syncTargetFromSlider);
 el.gasInput.addEventListener("input", () => {
 	state.gasolineEthanolPct = Number.parseFloat(el.gasInput.value);
 	render(el.gasInput);
+});
+
+el.pumpInput.addEventListener("input", () => {
+	state.pumpEthanolPct = Number.parseFloat(el.pumpInput.value);
+	render(el.pumpInput);
 });
 
 for (const { key, group } of chipGroups) {
