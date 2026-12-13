@@ -3,6 +3,7 @@
 	"private": true,
 	"version": "0.1.0",
 	"type": "module",
+	"packageManager": "bun@1.4.5",
 	"scripts": {
 		"dev": "bun --port 5173 index.html",
 		"build": "bun build ./index.html --outdir=dist",
@@ -10,11 +11,14 @@
 		"test:watch": "bun test --watch",
 		"test:coverage": "bun test --coverage",
 		"audit": "bun audit --audit-level=high",
-		"check": "biome ci --error-on-warnings .",
+		"typecheck": "bun check -b --no-script",
+		"check:biome": "biome ci --error-on-warnings .",
+		"check": "bun run check:biome && bun run typecheck",
 		"lint": "biome lint .",
 		"format": "biome check --write ."
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.6.10"
+		"@biomejs/biome": "2.6.10",
+		"@types/bun": "1.4.5"
 	}
 }

@@ -1,3 +1,44 @@
+export interface BlendInput {
+	/** Volume total a abastecer em litros */
+	totalLiters: number;
+	/** Porcentagem de etanol desejada na mistura final (0 a 100) */
+	targetEthanolPct: number;
+	/** Porcentagem de etanol já presente na gasolina da bomba (0 a 99) */
+	gasolineEthanolPct: number;
+	/** Pureza do etanol da bomba em % (padrão 100) */
+	pumpEthanolPct?: number;
+}
+
+export type BlendErrorCode =
+	| "INVALID_VOLUME"
+	| "INVALID_PUMP_ETHANOL_PCT"
+	| "INVALID_GASOLINE_PCT"
+	| "INVALID_TARGET_PCT"
+	| "TARGET_BELOW_GASOLINE"
+	| "TARGET_ABOVE_PUMP_ETHANOL";
+
+export interface BlendError {
+	ok: false;
+	code: BlendErrorCode;
+	error: string;
+}
+
+export interface BlendSuccess {
+	ok: true;
+	totalLiters: number;
+	ethanolLiters: number;
+	gasolineLiters: number;
+	ethanolSharePct: number;
+	gasolineSharePct: number;
+	ethanolFromPumpLiters: number;
+	ethanolFromGasolineLiters: number;
+	totalPureEthanolLiters: number;
+	resultingEthanolPct: number;
+	naiveResultingEthanolPct: number;
+}
+
+export type BlendResult = BlendSuccess | BlendError;
+
 /**
  * Calcula quantos litros de etanol e gasolina abastecer para atingir
  * a mistura alvo (ex: E85), descontando o etanol já presente na gasolina.
@@ -5,14 +46,8 @@
  * Fórmula (com etanol da bomba = E_et, padrão 100%):
  *   V_et  = V * (E_alvo - E_gas) / (E_et - E_gas)
  *   V_gas = V - V_et
- *
- * @param {object} input
- * @param {number} input.totalLiters Volume total a abastecer em litros
- * @param {number} input.targetEthanolPct Porcentagem de etanol desejada na mistura final (0 a 100)
- * @param {number} input.gasolineEthanolPct Porcentagem de etanol já presente na gasolina da bomba (0 a 99)
- * @param {number} [input.pumpEthanolPct=100] Pureza do etanol da bomba em %
  */
-export function calculateBlend(input) {
+export function calculateBlend(input: BlendInput): BlendResult {
 	const {
 		totalLiters,
 		targetEthanolPct,
@@ -29,6 +64,19 @@ export function calculateBlend(input) {
 	}
 
 	if (
+		!Number.isFinite(pumpEthanolPct) ||
+		pumpEthanolPct <= 0 ||
+		pumpEthanolPct > 100
+	) {
+		return {
+			ok: false,
+			code: "INVALID_PUMP_ETHANOL_PCT",
+			error:
+				"A pureza do etanol da bomba deve ser maior que 0% e de no máximo 100%.",
+		};
+	}
+
+	if (
 		!Number.isFinite(gasolineEthanolPct) ||
 		gasolineEthanolPct < 0 ||
 		gasolineEthanolPct >= pumpEthanolPct
@@ -36,7 +84,7 @@ export function calculateBlend(input) {
 		return {
 			ok: false,
 			code: "INVALID_GASOLINE_PCT",
-			error: `O etanol na gasolina deve estar entre 0% e ${pumpEthanolPct - 1}%.`,
+			error: `O etanol na gasolina deve ficar entre 0% e menos de ${pumpEthanolPct}%.`,
 		};
 	}
 
