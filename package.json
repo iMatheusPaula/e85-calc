@@ -8,6 +8,8 @@
 		"build": "bun build ./index.html --outdir=dist",
 		"test": "bun test",
 		"test:watch": "bun test --watch",
+		"test:coverage": "bun test --coverage",
+		"audit": "bun audit --audit-level=high",
 		"check": "biome ci --error-on-warnings .",
 		"lint": "biome lint .",
 		"format": "biome check --write ."
